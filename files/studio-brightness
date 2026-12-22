@@ -1,0 +1,66 @@
+#!/usr/bin/python3 -I
+"""Brightness control for Apple Studio Displays on Linux (no root needed once
+70-studio-display.rules is installed). Protocol as used by juliuszint/asdbctl.
+
+  studio-brightness get
+  studio-brightness set 0-100
+  studio-brightness up|down [STEP]     default step 5
+"""
+import fcntl, glob, os, sys
+
+IDS = {"1114", "1118"}            # Studio Display 2022, 2026
+LO, HI = 400, 60000               # logical range in the HID descriptor
+SIZE = 7                          # report id, u32 brightness, u16 transition time
+
+def ioc(nr):                      # _IOC(READ|WRITE, 'H', nr, SIZE)
+    return (3 << 30) | (SIZE << 16) | (ord("H") << 8) | nr
+
+def displays():
+    for h in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        intf = os.path.dirname(os.path.realpath(h + "/device"))
+        try:
+            num = open(intf + "/bInterfaceNumber").read().strip()
+            usb = os.path.dirname(intf)
+            vid = open(usb + "/idVendor").read().strip()
+            pid = open(usb + "/idProduct").read().strip()
+        except OSError:
+            continue
+        if vid == "05ac" and pid in IDS and num == "07":
+            yield "/dev/" + os.path.basename(h)
+
+def get(fd):
+    buf = bytearray(SIZE); buf[0] = 1
+    fcntl.ioctl(fd, ioc(0x07), buf)
+    raw = int.from_bytes(buf[1:5], "little")
+    return round((raw - LO) * 100 / (HI - LO))
+
+def put(fd, pct):
+    raw = LO + round(max(0, min(100, pct)) * (HI - LO) / 100)
+    fcntl.ioctl(fd, ioc(0x06), bytearray(b"\x01" + raw.to_bytes(4, "little") + b"\0\0"))
+
+def main(a):
+    try:
+        cmd = a[0]
+        n = int(a[1]) if len(a) > 1 else 5
+        if cmd not in ("get", "set", "up", "down") or (cmd == "set" and len(a) < 2) or n < 0:
+            raise ValueError
+    except (IndexError, ValueError):
+        sys.exit(__doc__)
+    devs = list(displays())
+    if not devs:
+        sys.exit("no Studio Display connected")
+    for d in devs:
+        try:
+            fd = os.open(d, os.O_RDWR)
+        except PermissionError:
+            sys.exit(f"no permission for {d}: is 70-studio-display.rules installed?")
+        try:
+            if cmd == "set":
+                put(fd, n)
+            elif cmd != "get":
+                put(fd, get(fd) + (n if cmd == "up" else -n))
+            print(get(fd))
+        finally:
+            os.close(fd)
+
+main(sys.argv[1:])

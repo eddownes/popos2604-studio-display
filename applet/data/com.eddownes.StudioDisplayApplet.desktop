@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Monitor Controls
+Comment=Brightness, resolution and scale for the laptop screen and Studio Display
+Type=Application
+Exec=studio-display-applet
+Icon=video-display-symbolic
+Terminal=false
+Categories=COSMIC;
+Keywords=COSMIC;Applet;Display;Monitor;Brightness;
+NoDisplay=true
+X-CosmicApplet=true
+X-CosmicShrinkable=true
+X-HostWaylandDisplay=true

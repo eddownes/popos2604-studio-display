@@ -1,0 +1,3 @@
+# Let the logged-in user set Apple Studio Display brightness (USB interface 7 only).
+SUBSYSTEM=="hidraw", ATTRS{bInterfaceNumber}=="07", ENV{.STUDIO_IF}="1"
+SUBSYSTEM=="hidraw", ENV{.STUDIO_IF}=="1", ATTRS{idVendor}=="05ac", ATTRS{idProduct}=="1114|1118", TAG+="uaccess"

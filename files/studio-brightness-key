@@ -1,0 +1,14 @@
+#!/bin/sh
+# Run by COSMIC's brightness keys. Adjusts the Studio Display and, unless the
+# applet's switch says "studio", the laptop panel too (stock behaviour, with
+# the on-screen display). Without a Studio Display the laptop always responds.
+case "$1" in
+  up)   m=IncreaseDisplayBrightness ;;
+  down) m=DecreaseDisplayBrightness ;;
+  *) echo "usage: brightness-key up|down" >&2; exit 2 ;;
+esac
+keys=$(cat "$HOME/.config/studio-display/keys" 2>/dev/null)
+if "$(dirname "$(readlink -f "$0")")/studio-brightness" "$1" 5 >/dev/null 2>&1 && [ "$keys" = studio ]; then
+  exit 0
+fi
+exec busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon "$m"
